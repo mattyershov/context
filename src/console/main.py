@@ -147,7 +147,7 @@ class RadioWorker(QObject):
 class FootswitchWorker(QObject):
     footsw_pressed = Signal(int, str)
 
-    def __init__(self, pin=17, mode="MOL"):
+    def __init__(self, pin=23, mode="MOL"):
         super().__init__()
         self.footsw_pin = pin
         self.footsw_mode = mode
@@ -319,7 +319,7 @@ class RadioBackend(QObject):
 
         self.radio_worker = RadioWorker(port, baud)
         self.shuttlepro_worker = ShuttleProWorker()
-        self.footswitch_worker = FootswitchWorker(pin=17)
+        self.footswitch_worker = FootswitchWorker(pin=23)
         self.rs485_worker = RS485Worker()
 
         self.radio_worker.moveToThread(self.radio_thread)
