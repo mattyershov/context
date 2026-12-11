@@ -11,7 +11,7 @@ from PySide6.QtCore import QObject, Signal, Property, QThread, Slot, QTimer
 from PySide6.QtGui import QGuiApplication
 from PySide6.QtQml import QQmlApplicationEngine
 
-device.pin_factory = LGPIOFactory()
+gpiozero.Device.pin_factory = LGPIOFactory()
 
 # with open("config.json", "r", encoding="utf-8") as file:
 #     config = json.loads(file)
