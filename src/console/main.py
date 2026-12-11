@@ -5,6 +5,7 @@ import serial
 from evdev import InputDevice, list_devices, ecodes
 import threading
 import time
+import gpiozero
 from PySide6.QtCore import QObject, Signal, Property, QThread, Slot, QTimer
 from PySide6.QtGui import QGuiApplication
 from PySide6.QtQml import QQmlApplicationEngine
@@ -143,6 +144,19 @@ class RadioWorker(QObject):
             self.timer.stop()
         
 
+class FootswitchWorker(QObject):
+    footsw_pressed = Signal(int, str)
+
+    def __init__(self, pin=17, mode="MOL"):
+        super().__init__()
+        self.footsw_pin = pin
+        self.footsw_mode = mode
+        self.gpio_switch = gpiozero.Button(self.footsw_pin, pull_up=True, bounce_time=0.05)
+        self.gpio_switch.when_pressed = lambda: self.footsw_pressed.emit(1, self.footsw_mode)
+        self.gpio_switch.when_released = lambda: self.footsw_pressed.emit(0, self.footsw_mode)
+
+    def stop(self):
+        self.gpio_switch.close()
 
 
 class ShuttleProWorker(QObject):
@@ -288,7 +302,7 @@ class RadioBackend(QObject):
         self._mol_status = 0
         self._tx_status = 1
 
-        self._split_count = 1
+        self._split_count = 0
         self._jog_mode = 0
         self._jog_steps = [50, 100, 200, 500]
         self._jog_step_idx = 0
@@ -305,6 +319,7 @@ class RadioBackend(QObject):
 
         self.radio_worker = RadioWorker(port, baud)
         self.shuttlepro_worker = ShuttleProWorker()
+        self.footswitch_worker = FootswitchWorker(pin=17)
         self.rs485_worker = RS485Worker()
 
         self.radio_worker.moveToThread(self.radio_thread)
@@ -324,6 +339,7 @@ class RadioBackend(QObject):
         self.radio_worker.nr_status.connect(self.set_nr_status)
         self.radio_worker.mode.connect(self.set_mode)
         self.radio_worker.fil.connect(self.set_fil)
+        self.footswitch_worker.footsw_pressed.connect(self.handle_footswitch)
 
         self.shuttlepro_worker.jog_moved.connect(self.handle_jog)
         # self.shuttlepro_worker.shuttle_moved.connect(self.handle_shuttle)
@@ -485,6 +501,7 @@ class RadioBackend(QObject):
     def send_cmd(self, cmd):
         self.send_cat_cmd.emit(cmd)
 
+    @Slot(int)
     def handle_jog(self, jog_step):
         match self._jog_mode: 
             case 0: # Opposite VFO
@@ -532,6 +549,7 @@ class RadioBackend(QObject):
         elif status == 3:
             self.send_cmd("FR1") # CANCEL: Cancel split if someone responds to your CQ call
 
+    @Slot(list)
     def handle_button(self, button):
         id, status = button[0], button[1]
 
@@ -571,8 +589,8 @@ class RadioBackend(QObject):
             case 265:
                 # Split Macro stages
                 if status == 1:
-                    if self._split_count > 3:
-                        self._split_count = 1
+                    if self._split_count > 2:
+                        self._split_count = 0
                     self.split_macro(self._split_count)
                     self._split_count += 1
 
@@ -580,7 +598,7 @@ class RadioBackend(QObject):
                 # Cancel Split Macro
                 if status == 1:
                     self.split_macro(3)
-                    self._split_count = 1
+                    self._split_count = 0
                     
             case 260:
                 # CW/CW-R
@@ -633,6 +651,25 @@ class RadioBackend(QObject):
 
             case _:
                 return
+    @Slot(int, str)
+    def handle_footswitch(self, status, mode):
+            if mode == "MOL":
+                if self._rx_focus != self._tx_focus:
+                    self.send_cmd(f"TS{status}")
+                else:
+                    temp_freq_b = float(self._freq_b)
+                    self.send_cmd(f"FB{int(float(self._freq_a) * 1000):011d}")
+                    self.send_cmd(f"FA{int(temp_freq_b * 1000):011d}")
+                    
+                self._mol_status = status
+
+
+            elif mode == "split_macro":
+                if status == 1:
+                    if self._split_count > 2:
+                        self._split_count = 0
+                    self.split_macro(self._split_count)
+                    self._split_count += 1
 
     def encode_rs485(self, address, subaddr, value):
         if len(address) == 1:
@@ -693,6 +730,7 @@ engine.rootContext().setContextProperty("backend", radio)
 
 app.aboutToQuit.connect(radio.radio_worker.stop)
 app.aboutToQuit.connect(radio.shuttlepro_worker.stop)
+app.aboutToQuit.connect(radio.footswitch_worker.stop)
 app.aboutToQuit.connect(radio.rs485_worker.stop)
 
 engine.load(BASE_DIR / "main.qml")
