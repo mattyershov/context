@@ -166,7 +166,7 @@ class TrillWorker(QObject):
             self.timer = QTimer()
             self.timer.timeout.connect(self._read_trill_device)
             self.timer.start(16)
-        except Exception as e:
+        except BaseException as e:
             print(f"Trill I2C Error: {e}")
 
     def _read_trill_device(self):
