@@ -6,6 +6,7 @@ from evdev import InputDevice, list_devices, ecodes
 import threading
 import time
 import gpiozero
+import trill_lib as trill
 from gpiozero.pins.lgpio import LGPIOFactory
 from PySide6.QtCore import QObject, Signal, Property, QThread, Slot, QTimer
 from PySide6.QtGui import QGuiApplication
@@ -146,6 +147,48 @@ class RadioWorker(QObject):
         if self.timer:
             self.timer.stop()
         
+class TrillWorker(QObject):
+    trill_touch_updated = Signal(float)
+
+    def __init__(self, bus=1, tt="bar", addr=0x20):
+        super().__init__()
+        self.bus = bus
+        self.tt = tt
+        self.addr = addr
+        self.device = None
+        self.timer = None
+        self._last_pos = None
+
+    @Slot()
+    def run(self):
+        try:
+            self.device = trill.TrillLib(self.bus, self.tt, self.addr)
+            self.timer = QTimer()
+            self.timer.timeout.connect(self._read_trill_device)
+            self.timer.start(16)
+        except Exception as e:
+            print(f"Trill I2C Error: {e}")
+
+    def _read_trill_device(self):
+        try:
+            self.device.readI2C()
+            if self.device.getNumTouches() > 0:
+                pos = self.device.touchLocation(0)
+                if self._last_pos is not None and pos != self._last_pos:
+                    delta = pos - self._last_pos
+                    self.trill_touch_updated.emit(pos - self._last_pos)
+                self._last_pos = pos
+            else:
+                self._last_pos = None
+            
+        except OSError as e:
+            print(f"Trill Read Error: {e}")
+        
+    @Slot()
+    def stop(self):
+        if self.timer:
+            self.timer.stop()
+
 
 class FootswitchWorker(QObject):
     footsw_pressed = Signal(int, str)
@@ -319,21 +362,25 @@ class RadioBackend(QObject):
         self.radio_thread = QThread()
         self.shuttlepro_thread = QThread()
         self.rs485_thread = QThread()
+        self.trill_thread = QThread()
 
         self.radio_worker = RadioWorker(port, baud)
         self.shuttlepro_worker = ShuttleProWorker()
         self.footswitch_worker = FootswitchWorker(pin=23)
         self.rs485_worker = RS485Worker()
+        self.trill_worker = TrillWorker()
 
         self.radio_worker.moveToThread(self.radio_thread)
         self.shuttlepro_worker.moveToThread(self.shuttlepro_thread)
         self.rs485_worker.moveToThread(self.rs485_thread)
+        self.trill_worker.moveToThread(self.trill_thread)
 
         self.send_rs485_data.connect(self.rs485_worker.send)
 
         self.radio_thread.started.connect(self.radio_worker.run)
         self.shuttlepro_thread.started.connect(self.shuttlepro_worker.run)
         self.rs485_thread.started.connect(self.rs485_worker.run)
+        self.trill_thread.started.connect(self.trill_worker.run)
 
         self.radio_worker.vfo_a_freq.connect(self.set_vfo_a)
         self.radio_worker.vfo_b_freq.connect(self.set_vfo_b)
@@ -343,6 +390,7 @@ class RadioBackend(QObject):
         self.radio_worker.mode.connect(self.set_mode)
         self.radio_worker.fil.connect(self.set_fil)
         self.footswitch_worker.footsw_pressed.connect(self.handle_footswitch)
+        self.trill_worker.trill_touch_updated.connect(self.handle_trill)
 
         self.shuttlepro_worker.jog_moved.connect(self.handle_jog)
         # self.shuttlepro_worker.shuttle_moved.connect(self.handle_shuttle)
@@ -353,6 +401,7 @@ class RadioBackend(QObject):
         self.radio_thread.start()
         self.shuttlepro_thread.start()
         self.rs485_thread.start()
+        self.trill_thread.start()
         self.antennas()
 
     def get_vfo_a(self):
@@ -674,6 +723,47 @@ class RadioBackend(QObject):
                     self.split_macro(self._split_count)
                     self._split_count += 1
 
+    @Slot(float)
+    def handle_trill(self, delta):
+        match self._jog_mode: 
+            case 0: # Opposite VFO
+                tuning_step = self._jog_steps[self._jog_step_idx] / 1000
+                target_vfo = None
+                new_freq = None
+                if delta != 0:
+                    if self._rx_focus == "A":
+                        new_freq = round((float(self._freq_b)) + float(tuning_step * delta * 100), 3)
+
+                        self.set_vfo_b(f"{new_freq:.3f}")
+                        self.send_cmd(f"FB{int(new_freq * 1000):011d}")
+
+                    elif self._rx_focus == "B":
+                        new_freq = round((float(self._freq_a)) + float(tuning_step * delta * 100), 3)
+
+                        self.set_vfo_a(f"{new_freq:.3f}")
+                        self.send_cmd(f"FA{int(new_freq * 1000):011d}")
+
+            case 1: # Main VFO
+                tuning_step = self._jog_steps[self._jog_step_idx] / 1000
+                target_vfo = None
+                new_freq = None
+                if delta != 0:
+                    if self._rx_focus == "A":
+                        new_freq = round((float(self._freq_a)) + float(tuning_step * delta * 100), 3)
+
+                        self.set_vfo_a(f"{new_freq:.3f}")
+                        self.send_cmd(f"FA{int(new_freq * 1000):011d}")
+
+                    elif self._rx_focus == "B":
+                        new_freq = round((float(self._freq_b)) + float(tuning_step * delta * 100), 3)
+
+                        self.set_vfo_b(f"{new_freq:.3f}")
+                        self.send_cmd(f"FB{int(new_freq * 1000):011d}")
+            case _:
+                return
+
+
+
     def encode_rs485(self, address, subaddr, value):
         if len(address) == 1:
             address = '0' + str(address)
@@ -735,6 +825,7 @@ app.aboutToQuit.connect(radio.radio_worker.stop)
 app.aboutToQuit.connect(radio.shuttlepro_worker.stop)
 app.aboutToQuit.connect(radio.footswitch_worker.stop)
 app.aboutToQuit.connect(radio.rs485_worker.stop)
+app.aboutToQuit.connect(radio.trill_worker.stop)
 
 engine.load(BASE_DIR / "main.qml")
 
