@@ -1,15 +1,29 @@
 # context
 ## Overview
-Contest Extension (Context for short) is a Raspberry Pi- and Arduino-based amateur radio station management system intended for contesting.
+Context (short for CONText EXTension) is an amateur radio station management system intended for contesting.
 
-While most modern HF radios feature a large color display that can show almost unlimited information about the radio, many older radios, such as the Elecraft K3 and Kenwood TS-590, use a monochrome segmented LCD display that shows only limited information. Context attempts to solve this problem by serving as an extension to such a radio. It displays essential information for contesting, including frequency displays and T/R focus indicators for VFOs A and B, and status of select radio settings. The program interfaces with a Contour Design ShuttleProV2 for control of frequency, radio settings, and macros.
+The system consists of:
+- A Raspberry Pi-based central console
+- An Arduino-based relay module to drive antenna switches and phasing devices
+- A Teensy-based DSP module
 
-## Planned Features
-- Antenna switching and phasing control using RS485
-- Rotor control
+Communication between the console and other devices is accomplished by an RS485 bus, allowing for 32 standard-transceiver devices on a single bus. This improves in efficiency greatly over the common scheme of using a multi-conductor 13.8v control line for each device. 
+
+## Current Features
+- Extensive display of radio CAT data, especially useful for older radios without a color LCD display
+- Antenna switching, accomplished by a panel on the console
+- Control of radio and console using a variety of peripherals
+
+## Planned/In-Progress Features
+- TX and RX DSP w/ Teensy: RX binaural audio effect, TX audio phase rotation
+- Antenna rotor control
 - Ability to link multiple panels
-- Audio processing
 - UDP logger integration
+
+## Supported Peripherals
+- Contour Design ShuttlePro v2 (VFO control, CAT macros, other functions planned)
+- Bela Trill Bar (VFO control, other functions planned)
+- Footswitch (CAT macros)
 
 ## Disclaimer
 Context is a bespoke open-source project, and prioritizes performance and capability at the expense of ease of setup. I designed it to work well with my station and operating style, but adapting it to a different station would require rewriting much of the code—mainly CAT commands, Qt GUI config, and antenna selections. Have fun!
