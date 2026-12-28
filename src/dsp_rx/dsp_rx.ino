@@ -6,7 +6,7 @@
 
 // USER-DEFINED CONSTANTS
 //-----------------------
-const int address = 0;
+const int address = 01;
 const int numModes = 2;
 const int rxPin = 0;
 const int txPin = 1;
@@ -104,22 +104,20 @@ void loop() {
       char value = inData[4];
 
       if (addr == address) {
-        if (value < numModes) {
-          switch(value) {
-            case '0':
-              setMode(0);
-              Serial.println("Set Mode 0");
-              break;
-            
-            case '1':
-              setMode(1);
-              Serial.println("Set Mode 1");
-              break;
+        switch(value) {
+          case '0':
+            setMode(0);
+            Serial.println("Set Mode 0");
+            break;
+          
+          case '1':
+            setMode(1);
+            Serial.println("Set Mode 1");
+            break;
 
-            default:
-              Serial.println("Error: mode out of range");
-              break;
-          }
+          default:
+            Serial.println("Error: mode out of range");
+            break;
         }
       }
 
