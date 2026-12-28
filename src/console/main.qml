@@ -334,7 +334,7 @@ Window {
 
                 background: Rectangle {
                     id: ant0Content
-                    implicitHeight: 150
+                    implicitHeight: 100
                     implicitWidth: 250
                     
                     color: backend.tx_ant == 0 ? '#ff0000' : '#474747'
@@ -356,7 +356,7 @@ Window {
 
                 background: Rectangle {
                     id: ant1Content
-                    implicitHeight: 150
+                    implicitHeight: 100
                     implicitWidth: 250
                     
                     color: backend.tx_ant == 1 ? '#ff0000' : '#474747'
