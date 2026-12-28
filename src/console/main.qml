@@ -295,7 +295,7 @@ Window {
                 Text {
                     text: "Binaural"
                     font.pointSize: 16
-                    color: '#ffffff'
+                    color: backend.rx_dsp_mode == 1 ? '#000000': '#ffffff'
                     anchors.centerIn: parent
                 }
                 onClicked: {
