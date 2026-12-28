@@ -304,7 +304,7 @@ Window {
                     }
 
                 background: Rectangle {
-                    id: ant0Content
+                    id: binauralStatus
                     implicitHeight: 150
                     implicitWidth: 250
                     
@@ -313,8 +313,6 @@ Window {
                 }
             }
         }
-
-
 
 
         RowLayout {
