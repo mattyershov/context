@@ -299,8 +299,8 @@ Window {
                     anchors.centerIn: parent
                 }
                 onClicked: {
-                        if (backend.rx_dsp_mode == 0) {backend.switch_rx_dsp_mode(1);}
-                        else if (backend.rx_dsp_mode == 1) {backend.switch_rx_dsp_mode(0);}
+                        if (backend.get_rx_dsp_mode() == 0) {backend.switch_rx_dsp_mode(1);}
+                        else if (backend.get_rx_dsp_mode() == 1) {backend.switch_rx_dsp_mode(0);}
                     }
 
                 background: Rectangle {
