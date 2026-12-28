@@ -1,5 +1,6 @@
 /.*
 /ts590s/src/console/testing/
+/src/console/__pycache__/
 
 # C++ objects and libs
 *.slo
