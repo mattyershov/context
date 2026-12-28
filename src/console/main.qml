@@ -305,7 +305,7 @@ Window {
 
                 background: Rectangle {
                     id: binauralStatus
-                    implicitHeight: 50
+                    implicitHeight: 75
                     implicitWidth: 250
                     
                     color: backend.rx_dsp_mode == 1 ? '#00ff0d' : '#474747'
