@@ -284,6 +284,39 @@ Window {
             }
         }
 
+
+        ColumnLayout {
+            id: rx_dsp
+            Layout.alignment: Qt.AlignHCenter
+            spacing: 20
+
+            Button {
+                id: binaural
+                Text {
+                    text: "Binaural"
+                    font.pointSize: 16
+                    color: '#ffffff'
+                    anchors.centerIn: parent
+                }
+                onClicked: {
+                        if (backend.rx_dsp_mode == 0) {backend.switch_rx_dsp(1);}
+                        else if (backend.rx_dsp_mode == 1) {backend.switch_rx_dsp(0);}
+                    }
+
+                background: Rectangle {
+                    id: ant0Content
+                    implicitHeight: 150
+                    implicitWidth: 250
+                    
+                    color: backend.rx_dsp_mode == 1 ? '#00ff0d' : '#474747'
+                    
+                }
+            }
+        }
+
+
+
+
         RowLayout {
             id: antennas
             Layout.alignment: Qt.AlignHCenter

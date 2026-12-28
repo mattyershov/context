@@ -189,7 +189,6 @@ class TrillWorker(QObject):
         if self.timer:
             self.timer.stop()
 
-
 class FootswitchWorker(QObject):
     footsw_pressed = Signal(int, str)
 
@@ -203,7 +202,6 @@ class FootswitchWorker(QObject):
 
     def stop(self):
         self.gpio_switch.close()
-
 
 class ShuttleProWorker(QObject):
     jog_moved = Signal(int)         # {-1, +1} (relative)
@@ -332,6 +330,8 @@ class RadioBackend(QObject):
     ant2_changed = Signal(str)
     ant3_changed = Signal(str)
 
+    rx_dsp_mode_changed = Signal(int)
+
     send_cat_cmd = Signal(str)
 
     def __init__(self, port="/dev/ttyUSB0", baud=115200):
@@ -358,6 +358,8 @@ class RadioBackend(QObject):
         self._ant1 = "N"
         self._ant2 = "N"
         self._ant3 = "N"
+
+        self._rx_dsp_mode = 0
 
         self.radio_thread = QThread()
         self.shuttlepro_thread = QThread()
@@ -458,6 +460,9 @@ class RadioBackend(QObject):
     def get_ant3(self):
         return self._ant3
 
+    def get_rx_dsp_mode(self):
+        return self._rx_dsp_mode
+
     def set_vfo_a(self, new_freq):
         if self._freq_a != new_freq:
             self._freq_a = new_freq
@@ -549,6 +554,11 @@ class RadioBackend(QObject):
         if self._ant3 != new_ant3:
             self._ant3 = new_ant3
             self.ant3_changed.emit(new_ant3)
+
+    def set_rx_dsp_mode(self, new_mode):
+        if self._rx_dsp_mode != new_mode:
+            self._rx_dsp_mode = new_mode
+            self.rx_dsp_mode_changed.emit(new_mode)
 
     def send_cmd(self, cmd):
         self.send_cat_cmd.emit(cmd)
@@ -762,8 +772,6 @@ class RadioBackend(QObject):
             case _:
                 return
 
-
-
     def encode_rs485(self, address, subaddr, value):
         if len(address) == 1:
             address = '0' + str(address)
@@ -781,10 +789,15 @@ class RadioBackend(QObject):
         # for i in range(0, len(config["antennas"])):
         #     if self._freq_a >= config["antennas"]["lowerFreq"] and self._freq_a <= ["antennas"]["upperFreq"]:
         #         match 
-        self.set_ant0("20m Dipole")
-        self.set_ant1("Dummy Load")
+        self.set_ant0("Dummy Load")
+        self.set_ant1("20m Dipole")
         # self.set_ant2("INOP")
         # self.set_ant3("INOP")
+
+    @Slot(int)
+    def switch_rx_dsp_mode(self, new_mode):
+        self.set_rx_dsp_mode(new_mode)
+        self.encode_rs485(address="01", subaddr="00", value=new_mode)
 
     freq_a = Property(str, get_vfo_a, set_vfo_a, notify=freq_a_changed)
     freq_b = Property(str, get_vfo_b, set_vfo_b, notify=freq_b_changed)
@@ -799,6 +812,7 @@ class RadioBackend(QObject):
     tx_status = Property(int, get_tx_status, set_tx_status, notify=tx_status_changed)
     jog_mode = Property(int, get_jog_mode, set_jog_mode, notify=jog_mode_changed)
     jog_step = Property(int, get_jog_step, set_jog_step, notify=jog_step_changed)
+    rx_dsp_mode = Property(int, get_rx_dsp_mode, set_rx_dsp_mode, notify=rx_dsp_mode_changed)
     tx_ant = Property(int, get_tx_ant, set_tx_ant, notify=tx_ant_changed)
     ant0 = Property(str, get_ant0, set_ant0, notify=ant0_changed)
     ant1 = Property(str, get_ant1, set_ant1, notify=ant1_changed)

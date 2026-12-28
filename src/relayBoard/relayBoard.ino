@@ -4,23 +4,23 @@
 //-----------------------
 const int address = 0;
 const int num_relays = 8;
-//-----------------------
-
 const int rxPin = 10;
 const int txPin = 11;
+//-----------------------
+
 SoftwareSerial rs485Serial(rxPin, txPin);
 
 void setup() {
-  // 1. Start Hardware Serial for USB debugging
+  // start debug serial output
   Serial.begin(9600);
-  Serial.println("Arduino Ready. Waiting for RS485 data...");
+  Serial.println("Waiting for RS485 data...");
 
   rs485Serial.begin(9600);
 
-  // Relay board
+  // clear relays
   for (int i = 2; i <= 9; i++) {
     pinMode(i, OUTPUT);
-    digitalWrite(i, HIGH); // Active-Low: HIGH is OFF
+    digitalWrite(i, HIGH);
   }
 }
 
@@ -47,30 +47,35 @@ void loop() {
 
         if (targetPin >= 1) {
 
-          if (value == '0') {
-            digitalWrite(targetPin, HIGH);
-            Serial.println("Set HIGH");
+          switch(value) {
+            case '0': 
+              digitalWrite(targetPin, HIGH);
+              Serial.println("Set HIGH");
+              break;
 
-          } else if (value == '1') {
-            digitalWrite(targetPin, LOW);
-            Serial.println(" Set LOW");
+            case '1':
+              digitalWrite(targetPin, LOW);
+              Serial.println(" Set LOW");
+              break;
 
-          } else if (value == '2') {
-            digitalWrite(targetPin, LOW);
-            Serial.println(" Set XLOW");
-            for (int i = 2; i < num_relays; i++) {
-              if (i != targetPin) {
-                digitalWrite(i, HIGH);
+            case '2':
+              digitalWrite(targetPin, LOW);
+              Serial.println(" Set XLOW");
+              for (int i = 2; i < num_relays; i++) {
+                if (i != targetPin) {
+                  digitalWrite(i, HIGH);
+                }
               }
-            }
+              break;
+
+            default:
+              Serial.println("Error: Port number out of bounds.");
+              break;
           }
+        } else {
+          Serial.println("Error: Command ignored because length != 5"); 
         }
-        
-      } else {
-        Serial.println("Error: Port number out of bounds.");
       }
-    } else {
-      Serial.println("Error: Command ignored because length != 5");
     }
   }
 }
